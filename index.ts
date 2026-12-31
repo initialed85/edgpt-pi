@@ -41,6 +41,44 @@ function safeJson(value: unknown): string {
   }
 }
 
+function decodeEntities(text: string): string {
+  return text
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&")
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex) => {
+      const n = parseInt(hex, 16);
+      return Number.isFinite(n) ? String.fromCodePoint(n) : "";
+    })
+    .replace(/&#([0-9]+);/g, (_m, dec) => {
+      const n = parseInt(dec, 10);
+      return Number.isFinite(n) ? String.fromCodePoint(n) : "";
+    });
+}
+
+function cleanLine(value: unknown, maxLen = 80): string {
+  const raw = typeof value === "string" ? value : safeJson(value);
+  const lines = raw
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (!lines.length) return "";
+  let line = decodeEntities(lines[0])
+    .replace(/\x1b\[[0-9;]*[A-Za-z]/g, "")
+    .replace(/`/g, "'")
+    .replace(/</g, "‹")
+    .replace(/>/g, "›")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (/^(none|null|undefined)$/i.test(line)) return "";
+  if (maxLen > 0 && line.length > maxLen) line = `${line.slice(0, Math.max(1, maxLen - 1)).trimEnd()}…`;
+  return line;
+}
+
 function summarise(value: unknown): string {
   let text = "";
   if (typeof value === "string") {
@@ -56,9 +94,7 @@ function summarise(value: unknown): string {
   } else {
     text = safeJson(value);
   }
-  text = (text || "").replace(/\s+/g, " ").trim();
-  if (text === "None" || text === "null") text = "";
-  return text.length > SUMMARY_CHARS ? `${text.slice(0, SUMMARY_CHARS)}…` : text;
+  return cleanLine(text, 60);
 }
 
 export default function activate(pi: ExtensionAPI) {
