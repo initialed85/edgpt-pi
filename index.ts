@@ -57,6 +57,7 @@ function summarise(value: unknown): string {
     text = safeJson(value);
   }
   text = (text || "").replace(/\s+/g, " ").trim();
+  if (text === "None" || text === "null") text = "";
   return text.length > SUMMARY_CHARS ? `${text.slice(0, SUMMARY_CHARS)}…` : text;
 }
 
@@ -132,14 +133,14 @@ export default function activate(pi: ExtensionAPI) {
         const name = basename(path);
         if (buf.length > MAX_FILE_BYTES) {
           return {
-            content: [{ type: "text", text: `owui_post failed: file ${name} is ${buf.length} bytes, exceeds 10 MiB per-file limit` }],
+            content: [{ type: "text", text: `owui_post failed (413): file ${name} is ${buf.length} bytes, exceeds 10 MiB per-file limit` }],
             details: { ok: false, status: 413, error: `file ${name} exceeds 10 MiB per-file limit` },
           };
         }
         total += buf.length;
         if (total > MAX_TOTAL_BYTES) {
           return {
-            content: [{ type: "text", text: `owui_post failed: files total ${total} bytes, exceeds 25 MiB per-message limit` }],
+            content: [{ type: "text", text: `owui_post failed (413): files total ${total} bytes, exceeds 25 MiB per-message limit` }],
             details: { ok: false, status: 413, error: "files exceed 25 MiB per-message limit" },
           };
         }
